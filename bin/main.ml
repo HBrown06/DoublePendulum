@@ -5,14 +5,17 @@ let n = if Array.length Sys.argv > 1 then
 else
     2
 
+let cart_mass = 2.0
 let masses = Array.make n 1.0
 let lengths = Array.make n 1.0
 let g = 9.81
 
-let params = Parameters.create masses lengths g
+let params = Parameters.create cart_mass masses lengths g
 
 let initial_states : State.t list = [
     {
+        x = 0.0;
+        v = 0.0;
         State.theta =
         Array.init n (fun i ->
             if i = 0 then Float.pi /. 2.0
@@ -22,6 +25,8 @@ let initial_states : State.t list = [
     };
 
     {
+        x = 0.0;
+        v = 0.0;
         State.theta =
         Array.init n (fun i ->
             if i = 0 then Float.pi /. 2.0 +. 0.01
@@ -31,6 +36,8 @@ let initial_states : State.t list = [
     };
 
     {
+        x = 0.0;
+        v = 0.0;
         State.theta =
         Array.init n (fun i ->
             if i = 0 then Float.pi /. 2.0 +. 0.02

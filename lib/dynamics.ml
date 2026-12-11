@@ -64,6 +64,8 @@ let accelerations (params : Parameters.t)(state : State.t) =
 
 let derivative (params : Parameters.t)(state : State.t) : Derivative.t = 
     {
+        v = state.v;
+        a = 0.0;
         omega = Array.copy state.omega;
         alpha = accelerations params state;
     }

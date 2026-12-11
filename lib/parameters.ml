@@ -7,13 +7,14 @@
 *)
 
 type t = {
+    cart_mass : float;
     masses : float array;
     lengths : float array;
     tail_masses : float array;
     g : float;
 }
 
-let create masses lengths g = 
+let create cart_mass masses lengths g = 
     let n = Array.length masses in
     let tail_masses = Array.make n 0.0 in
 
@@ -22,4 +23,4 @@ let create masses lengths g =
         tail_masses.(i) <- masses.(i) +. tail_masses.(i + 1)
     done;
 
-    { masses; lengths; tail_masses; g }
+    { cart_mass; masses; lengths; tail_masses; g }
