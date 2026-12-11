@@ -2,6 +2,7 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
+from matplotlib.patches import Rectangle
 
 # Load simulation data
 df = pd.read_csv("data/simulation.csv")
@@ -33,34 +34,58 @@ fig, ax = plt.subplots()
 
 total_length = np.sum(lengths)
 
-ax.set_xlim(-total_length, total_length)
-ax.set_ylim(-total_length, total_length)
+cart_width = 0.6
+cart_height = 0.25
+ax.set_xlim(df["x"].min() - total_length - 0.5, df["x"].max() + total_length + 0.5)
+ax.set_ylim(-total_length - 0.5, total_length + 0.5)
 ax.set_aspect("equal")
 ax.invert_yaxis()
 ax.axis("off")
 ax.set_xlabel("x")
 ax.set_ylabel("y")
 ax.set_title(f"{n}-Pendulum Simulation")
+ax.axhline(0, color="gray", linewidth=1.5, alpha=0.6)
 
-difference_text = plt.text(
-    0,
-    -total_length,
+difference_text = ax.text(
+    0.5,
+    0.98,
     "",
+    transform=ax.transAxes,
     ha="center",
     va="top"
 )
 
 trail_length = 300
+
 lines = []
 trail_lines = []
+carts = []
 
 for _ in runs:
     line = ax.plot([], [], linewidth=2.5)[0]
     color = line.get_color()
-    trail = ax.plot([], [], linewidth=1.0, alpha=0.5, color=color)[0]
+
+    trail = ax.plot(
+        [], [],
+        linewidth=1.0,
+        alpha=0.5,
+        color=color
+    )[0]
+
+    cart = Rectangle(
+        (-cart_width / 2, -cart_height),
+        cart_width,
+        cart_height,
+        facecolor=color,
+        edgecolor=color,
+        alpha=0.5
+    )
+
+    ax.add_patch(cart)
 
     lines.append(line)
     trail_lines.append(trail)
+    carts.append(cart)
 
 trails_x = [[] for _ in runs]
 trails_y = [[] for _ in runs]
@@ -100,9 +125,17 @@ def init():
     for trail in trail_lines:
         trail.set_data([], [])
 
+    for j, cart in enumerate(carts):
+        cart.set_x(
+            runs[j]["x"].iloc[0] - cart_width / 2
+        )
+
+        trails_x[j].clear()
+        trails_y[j].clear()
+
     difference_text.set_text("")
 
-    return lines + trail_lines + [difference_text]
+    return lines + trail_lines + carts + [difference_text]
 
 def update(frame):
     max_difference = get_max_angle_difference(frame)
@@ -111,18 +144,37 @@ def update(frame):
         f"Max Difference: {max_difference:.3f} rad"
     )
 
-    for j, (line, trail, run) in enumerate(zip(lines, trail_lines, runs)):
-        thetas = run.loc[frame, theta_cols].to_numpy(dtype=float)
+    for j, (line, trail, cart, run) in enumerate(
+        zip(lines, trail_lines, carts, runs)
+    ):
+        thetas = run.loc[frame, theta_cols].to_numpy(
+            dtype=float
+        )
+
+        cart_x = run.loc[frame, "x"]
 
         x = np.zeros(n + 1)
         y = np.zeros(n + 1)
 
+        # Moving pivot
+        x[0] = cart_x
+
+        # Pendulum coordinates
         for i in range(n):
-            x[i + 1] = x[i] + lengths[i] * np.sin(thetas[i])
-            y[i + 1] = y[i] + lengths[i] * np.cos(thetas[i])
+            x[i + 1] = (
+                x[i] + lengths[i] * np.sin(thetas[i])
+            )
+
+            y[i + 1] = (
+                y[i] + lengths[i] * np.cos(thetas[i])
+            )
 
         line.set_data(x, y)
 
+        # Move cart
+        cart.set_x(cart_x - cart_width / 2)
+
+        # Update endpoint trail
         trails_x[j].append(x[-1])
         trails_y[j].append(y[-1])
 
@@ -132,14 +184,14 @@ def update(frame):
 
         trail.set_data(trails_x[j], trails_y[j])
 
-    return lines + trail_lines + [difference_text]
+    return lines + trail_lines + carts + [difference_text]
 
 ani = FuncAnimation(
     fig,
     update,
     frames=frames,
     init_func=init,
-    interval= 1000 / target_fps,
+    interval=1000 * stride * dt,
     blit=False,
     repeat=True
 )

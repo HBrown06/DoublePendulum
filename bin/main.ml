@@ -49,7 +49,22 @@ let initial_states : State.t list = [
 
 let energy (params : Parameters.t) (state : State.t) =
     let n = Array.length state.theta in
-    let kinetic = ref 0.0 in
+
+    let kinetic = ref (
+        0.5
+        *. (params.cart_mass +. params.tail_masses.(0))
+        *. state.v *. state.v
+    ) in
+
+    for i = 0 to n - 1 do
+        kinetic :=
+            !kinetic
+            +. params.tail_masses.(i)
+            *. params.lengths.(i)
+            *. state.v
+            *. state.omega.(i)
+            *. cos state.theta.(i)
+    done;
 
     for i = 0 to n - 1 do
         for j = 0 to n - 1 do
@@ -79,7 +94,7 @@ let energy (params : Parameters.t) (state : State.t) =
     !kinetic +. !potential
 
 let write_header oc n =
-    Printf.fprintf oc "run,time";
+    Printf.fprintf oc "run,time,x,v";
 
     for i = 1 to n do
         Printf.fprintf oc ",theta%d" i
@@ -89,26 +104,18 @@ let write_header oc n =
         Printf.fprintf oc ",omega%d" i
     done;
 
-    Printf.fprintf oc ",energy";
-
-    Printf.fprintf oc "\n"
+    Printf.fprintf oc ",energy\n"
 
 let write_state (run_id : int)(state : State.t)(time : float)(out : out_channel) =
-    Printf.fprintf out "%d,%f" run_id time;
 
-    Array.iter
-        (fun theta -> Printf.fprintf out ",%f" theta)
-        state.theta;
+    Printf.fprintf out "%d,%.10f,%.10f,%.10f"run_id time state.x state.v;
 
-    Array.iter
-        (fun omega -> Printf.fprintf out ",%f" omega)
-        state.omega;
+    Array.iter(fun theta -> Printf.fprintf out ",%.10f" theta) state.theta;
+
+    Array.iter(fun omega -> Printf.fprintf out ",%.10f" omega) state.omega;
 
     let e = energy params state in
-
-    Printf.fprintf out "%f" e;
-
-    Printf.fprintf out "\n"
+    Printf.fprintf out ",%.15g\n" e
 
 let h = 0.001
 
@@ -118,14 +125,14 @@ let rec simulate (run_id : int)(state : State.t)(time : float)(final_time : floa
     else begin
         write_state run_id state time out;
     
-    let next_state = Integrator.runge_kutta_4 (state)(Dynamics.derivative params)(h) in
-    simulate run_id next_state (time +. h) final_time h out
-end
+        let next_state = Integrator.runge_kutta_4 (state)(Dynamics.derivative params)(h) in
+        simulate run_id next_state (time +. h) final_time h out
+    end
 
 let () = 
     let out = open_out "data/simulation.csv" in
 
     write_header out n;
-    List.iteri (fun i state -> simulate i state 0.0 20.0 h out)
+    List.iteri (fun i state -> simulate i state 0.0 40.0 h out)
     initial_states;
     close_out out

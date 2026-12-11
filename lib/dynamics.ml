@@ -2,11 +2,24 @@ open Lacaml.D
 
 let mass_matrix (params : Parameters.t) (state : State.t) =
     let n = Array.length state.theta in
-    let m = Lacaml.D.Mat.create n n in
+    let m = Lacaml.D.Mat.create (n + 1) (n + 1) in
+
+    m.{1, 1} <- params.cart_mass +. params.tail_masses.(0);
+
+    for i = 0 to n - 1 do
+        let coupling =
+            params.lengths.(i)
+            *. params.tail_masses.(i)
+            *. cos state.theta.(i)
+        in
+
+        m.{1, i + 2} <- coupling;
+        m.{i + 2, 1} <- coupling
+    done;
 
     for mu = 0 to n - 1 do
         for i = 0 to n - 1 do
-        m.{mu + 1, i + 1} <-
+        m.{mu + 2, i + 2} <-
             params.lengths.(mu)
             *. params.lengths.(i)
             *. cos (state.theta.(i) -. state.theta.(mu))
@@ -18,7 +31,21 @@ let mass_matrix (params : Parameters.t) (state : State.t) =
 
 let rhs (params : Parameters.t)(state : State.t) = 
     let n = Array.length state.theta in
-    let b = Lacaml.D.Mat.create n 1 in
+    let b = Lacaml.D.Mat.create (n + 1) 1 in
+
+    let cart_term = ref 0.0 in
+
+    for i = 0 to n - 1 do
+        cart_term :=
+            !cart_term
+            +. params.tail_masses.(i)
+            *. params.lengths.(i)
+            *. sin state.theta.(i)
+            *. state.omega.(i)
+            *. state.omega.(i)
+    done;
+
+    b.{1, 1} <- !cart_term;
 
     for mu = 0 to n - 1 do 
         let l_mu = params.lengths.(mu) in
@@ -37,7 +64,7 @@ let rhs (params : Parameters.t)(state : State.t) =
 
         let gravity_term = params.g *. l_mu *. sin theta_mu *. params.tail_masses.(mu) in
 
-        b.{mu + 1, 1} <- !velocity_term -. gravity_term
+        b.{mu + 2, 1} <- !velocity_term -. gravity_term
         
     done;
 
@@ -58,14 +85,17 @@ let accelerations (params : Parameters.t)(state : State.t) =
 
     Lacaml.D.posv m b;
 
-    Array.init n (fun i ->
-            b.{i + 1, 1}
-    )
+    let a = b.{1, 1} in
+
+    let alpha = Array.init n (fun i ->b.{i + 2, 1}) in
+
+    (a, alpha)
 
 let derivative (params : Parameters.t)(state : State.t) : Derivative.t = 
+    let a, alpha = accelerations params state in
     {
         v = state.v;
-        a = 0.0;
+        a = a;
         omega = Array.copy state.omega;
-        alpha = accelerations params state;
+        alpha = alpha;
     }
