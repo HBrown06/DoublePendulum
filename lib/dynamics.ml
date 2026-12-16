@@ -29,7 +29,7 @@ let mass_matrix (params : Parameters.t) (state : State.t) =
 
     m
 
-let rhs (params : Parameters.t)(state : State.t) = 
+let rhs (params : Parameters.t)(state : State.t) ~(force : float) = 
     let n = Array.length state.theta in
     let b = Lacaml.D.Mat.create (n + 1) 1 in
 
@@ -45,7 +45,7 @@ let rhs (params : Parameters.t)(state : State.t) =
             *. state.omega.(i)
     done;
 
-    b.{1, 1} <- !cart_term;
+    b.{1, 1} <- !cart_term +. force;
 
     for mu = 0 to n - 1 do 
         let l_mu = params.lengths.(mu) in
@@ -78,9 +78,9 @@ let rhs (params : Parameters.t)(state : State.t) =
 
     Returns an array of the alpha values.
 *)
-let accelerations (params : Parameters.t)(state : State.t) = 
+let accelerations (params : Parameters.t)(state : State.t) ~(force : float)= 
     let m = mass_matrix params state in
-    let b = rhs params state in
+    let b = rhs params state ~force in
     let n = Array.length state.theta in
 
     Lacaml.D.posv m b;
@@ -91,8 +91,8 @@ let accelerations (params : Parameters.t)(state : State.t) =
 
     (a, alpha)
 
-let derivative (params : Parameters.t)(state : State.t) : Derivative.t = 
-    let a, alpha = accelerations params state in
+let derivative ?(force = 0.0) (params : Parameters.t) (state : State.t): Derivative.t = 
+    let a, alpha = accelerations params state ~force in
     {
         v = state.v;
         a = a;
